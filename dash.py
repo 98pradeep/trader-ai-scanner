@@ -58,6 +58,13 @@ def sections(src='mac'):
         pass
     out['status'] = json.dumps(st, separators=(',', ':'))
     try:
+        import bot10
+        if bot10.load().get('started'):
+            x = bot10.summary()
+            out['bot10'] = _fit({'ts': time.time(), 'v': x['value'], 'ret': x['ret'], 'n': x['n'], 'win': x['win'], 'spy': x['spy'], 'since': (x['started'] or '')[:10], 'open': x['open'], 'last': [{'s': t['ticker'], 'pnl': round(t['pnl'], 3), 'pct': t['pct'], 'why': t['why']} for t in x['last']]}, 'last')
+    except Exception:
+        pass
+    try:
         import mytrades
         h = mytrades.holdings()
         sm = mytrades.summary()

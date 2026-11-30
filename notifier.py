@@ -489,6 +489,12 @@ def check_once(cfg=None, force=False, notify=True):
             events += buys
         except Exception as e:
             problems.append(f'scan: {type(e).__name__}: {str(e)[:100]}')
+        try:
+            if os.getenv('NTFY_TOPIC') or not cfg.get('cloud'):
+                import bot10
+                events += bot10.step([e for e in events if e.get('kind') == 'BUY'])
+        except Exception as e:
+            problems.append(f'virtual $10: {type(e).__name__}: {str(e)[:100]}')
         if os.getenv('NTFY_TOPIC') or not cfg.get('cloud'):
             try:
                 import autobot
