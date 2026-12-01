@@ -80,13 +80,14 @@ th{color:var(--mut);font-weight:500;border-top:0}
   <section id="alerts" class="tab hide"><div class="card"><h2>Alerts &amp; replies (last 24 h)</h2><div id="allAlerts"></div></div></section>
 
   <section id="trades" class="tab hide">
+    <div class="card"><h2>🧠 Your playbook <span class="mut">(learned from your trades)</span></h2><div id="lessons" class="mut">Builds up as Trader AI sees your closed trades.</div></div>
     <div class="card"><h2>Exit plans I'm watching</h2><div id="pos" class="mut">None.</div></div>
     <div class="card"><h2>Coach: your recent buys</h2><div id="buys" class="mut">No trades yet.</div></div>
     <div class="card"><h2>Closed trades</h2><div id="closed" class="mut">None yet.</div></div>
     <div class="card"><h2>Robinhood holdings</h2><div id="hold" class="mut">Not connected.</div></div>
     <div class="card"><h2>Tell me about a trade</h2>
       <div class="chips"><button class="chip" onclick="fill('bought 10 F at 11.20')">bought…</button><button class="chip" onclick="fill('sold F')">sold…</button><button class="chip" onclick="fill('stop F 10.80')">stop…</button><button class="chip" onclick="cmd('list')">list</button></div>
-      <p class="mut">Trades made in Robinhood are picked up automatically while your Mac app is running.</p></div>
+      <p class="mut">Trades made in Robinhood are picked up automatically (by the cloud, or by your Mac app).</p></div>
   </section>
 
   <section id="watch" class="tab hide">
@@ -199,6 +200,15 @@ function render() {
     $("buys").innerHTML = (tr.buys || []).map(b => `<div class="row"><div><b>${esc(b.s)}</b> ${b.q} @ ${(+b.p).toFixed(2)}<div class="mut">${esc(b.t)}</div></div><span class="pill ${{A: "g", B: "g", C: "y", D: "r"}[b.g] || ""}">grade ${esc(b.g || "?")}</span></div>`).join("") || "No trades yet.";
     $("closed").innerHTML = (tr.last || []).map(t => `<div class="row"><div><b>${esc(t.s)}</b> <span class="mut">grade ${esc(t.g || "?")}</span></div><div class="${t.pnl >= 0 ? "g" : "r"}">${money(t.pnl)}${t.R != null ? ` · ${t.R >= 0 ? "+" : ""}${t.R}R` : ""}</div></div>`).join("") || "None yet.";
     $("hold").innerHTML = (tr.hold || []).map(h => `<div class="row"><b>${esc(h.s)}</b><div>${h.q}${h.a ? " @ " + (+h.a).toFixed(2) : ""}${h.p ? ` <span class="mut">now ${(+h.p).toFixed(2)}</span>` : ""}</div></div>`).join("") || "None.";
+  }
+  const ls = D.lessons;
+  if (ls) {
+    $("lessons").innerHTML = (ls.cooldown ? `<p class="r"><b>⛔ ${esc(ls.cooldown)}</b></p>` : "") +
+      `<ol style="padding-left:18px;margin:6px 0">${(ls.playbook || []).map(x => `<li style="margin-bottom:6px">${esc(x)}</li>`).join("")}</ol>` +
+      (ls.mistakes || []).map(m => `<div class="row"><div>⚠️ ${esc(m.name)} <span class="mut">${m.n} trades · ${m.win}% win</span></div><div class="r">${money(m.total)}</div></div>`).join("") +
+      (ls.strengths || []).map(m => `<div class="row"><div>✅ ${esc(m.name)} <span class="mut">${m.n} trades · ${m.win}% win</span></div><div class="g">${money(m.total)}</div></div>`).join("") +
+      `<p class="mut">Based on ${ls.n} closed trades. Small samples are hints, not proof.</p>`;
+    if (ls.cooldown && tr) $("myToday").insertAdjacentHTML("afterbegin", `<p class="r"><b>⛔ ${esc(ls.cooldown)}</b></p>`);
   }
   const ps = (D.positions || {}).rows || [];
   $("pos").innerHTML = ps.map(p => `<div class="row"><div><b>${esc(p.s)}</b> ${p.q} @ ${(+p.in).toFixed(2)}<div class="mut">stop ${(+p.stop).toFixed(2)} · sell half ${(+p.t1).toFixed(2)} · rest ${(+p.t2).toFixed(2)}</div></div><button class="chip" onclick="cmd('sold ${esc(p.s)}')">I sold</button></div>`).join("") || "None.";
