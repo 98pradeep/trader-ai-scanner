@@ -202,6 +202,13 @@ def sell_message(t, trips):
 def ingest(orders, holdings=None, loader=None, coach_new=True):
     rows = _read()
     seen = {r['id'] for r in rows}
+    byid = {r["id"]: r for r in rows}
+    grew = False
+    for o in orders:
+        r = byid.get(o["id"])
+        if r and o.get("qty") and abs(float(o["qty"]) - float(r.get("qty") or 0)) > 1e-09:
+            r["qty"], r["price"] = o["qty"], o["price"]
+            grew = True
     first_run = not rows
     new = sorted([o for o in orders if o['id'] not in seen], key=lambda o: _ts(o['time']))
     msgs = []
@@ -221,7 +228,7 @@ def ingest(orders, holdings=None, loader=None, coach_new=True):
             _track_sell(o)
             if coach_new:
                 msgs.append(sell_message(o, round_trips(rows)))
-    if new:
+    if new or grew:
         _save(rows)
         try:
             import mistakes
