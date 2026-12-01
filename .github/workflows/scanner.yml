@@ -39,6 +39,7 @@ jobs:
         run: python cloud_runner.py ${{ github.event.schedule == '20,50 * * * *' && '--once' || '--loop' }}
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          RH_KEY: ${{ secrets.RH_KEY }}     # optional: lets the cloud read Robinhood (read-only); set from the Mac app
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACCOUNT: ${{ vars.ACCOUNT }}
           RISK_PCT: ${{ vars.RISK_PCT }}
