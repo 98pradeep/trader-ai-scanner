@@ -59,9 +59,9 @@ def sections(src='mac'):
     out['status'] = json.dumps(st, separators=(',', ':'))
     try:
         import bot10
-        if bot10.load().get('started'):
-            x = bot10.summary()
-            out['bot10'] = _fit({'ts': time.time(), 'v': x['value'], 'ret': x['ret'], 'n': x['n'], 'win': x['win'], 'spy': x['spy'], 'since': (x['started'] or '')[:10], 'open': x['open'], 'last': [{'s': t['ticker'], 'pnl': round(t['pnl'], 3), 'pct': t['pct'], 'why': t['why']} for t in x['last']]}, 'last')
+        for (acct, key) in (('main', 'bot10'), ('playbook', 'bot10pb')):
+            if bot10.load(acct).get('started'):
+                out[key] = _fit(dict(bot10.compact(acct), ts=time.time()), 'tr')
     except Exception:
         pass
     try:
@@ -78,12 +78,6 @@ def sections(src='mac'):
         ls = mistakes.summary()
         if ls.get('n'):
             out['lessons'] = _fit(dict(ls, ts=time.time()), 'playbook')
-    except Exception:
-        pass
-    try:
-        import autobot
-        if autobot.FILE.exists():
-            out['bot10'] = json.dumps(dict(autobot.summary(), ts=time.time()), separators=(',', ':'))
     except Exception:
         pass
     try:

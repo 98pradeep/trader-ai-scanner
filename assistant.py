@@ -679,12 +679,9 @@ def builtin_turn(user_text, ticker, tf, toolbox=None):
         import study
         names = [x.strip('$').upper() for x in re.split('[\\s,]+', sm.group(1)) if x.strip()][:4]
         return ('\n\n---\n\n'.join((study.report_md(study.study(n)) for n in names)), tb, log)
-    if has('virtual', '10 account', 'autobot', 'bot account'):
-        import autobot
-        return (autobot.report_md(), tb, log)
-    if has('virtual', '$10', '10 dollar', 'paper account', 'how is trader ai doing', 'how is the ai doing'):
+    if has('virtual', '$10', '10 dollar', '10 account', 'autobot', 'bot account', 'paper account', 'playbook bot', 'how is trader ai doing', 'how is the ai doing', 'how is the bot doing'):
         import bot10
-        return (bot10.report_md(), tb, log)
+        return (bot10.report_md('main') + '\n\n' + bot10.report_md('playbook'), tb, log)
     if has('mistake', 'playbook', 'learn from me', 'learned from my', 'my habits', 'what am i doing wrong', 'cool-down', 'cooldown', 'lesson'):
         import mistakes
         return (mistakes.report_md(), tb, log)
