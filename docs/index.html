@@ -71,12 +71,17 @@ th{color:var(--mut);font-weight:500;border-top:0}
 
   <section id="home" class="tab">
     <div class="card" id="moodCard"><h2>Market</h2><div class="big" id="mood">Loading…</div><div class="mut" id="moodTxt"></div></div>
-    <div class="card"><h2>🤖 Trader AI's virtual $10</h2><div id="b10" class="mut">Starts on the next BUY alert during market hours (paper trading, no real money).</div></div>
+    <div class="card" onclick="document.querySelector('nav button[data-t=v10]').click()"><h2>💵 Virtual $10 bots <span class="mut">(tap for details)</span></h2><div id="b10" class="mut">Starts on the next BUY alert during market hours (paper trading, no real money).</div></div>
     <div class="card" id="myCard"><h2>My trades today</h2><div id="myToday" class="mut">Connect Robinhood on your Mac to see your trades here.</div></div>
     <div class="card"><h2>Latest alerts</h2><div id="homeAlerts" class="mut">Loading…</div></div>
     <div class="card"><h2>Bot track record</h2><div id="record" class="grid"></div></div>
   </section>
 
+  <section id="v10" class="tab hide">
+    <div id="v10main" class="card"><h2>🤖 Trader AI $10</h2><div class="mut">Starts on the next BUY alert during market hours.</div></div>
+    <div id="v10pb" class="card"><h2>🧠 Playbook $10</h2><div class="mut">Starts on the next BUY alert that fits your playbook.</div></div>
+    <div class="card"><p class="mut">Paper trading with real prices and realistic costs: no real money, nothing is sent to Robinhood. 🤖 takes the first BUY alert that passes the safety filters; 🧠 only takes alerts that fit the playbook learned from YOUR trades and stops for the day after a loss. One stock at a time, sold at the stop, the target or 3:50 pm.</p></div>
+  </section>
   <section id="alerts" class="tab hide"><div class="card"><h2>Alerts &amp; replies (last 24 h)</h2><div id="allAlerts"></div></div></section>
 
   <section id="trades" class="tab hide">
@@ -119,6 +124,7 @@ th{color:var(--mut);font-weight:500;border-top:0}
 </main>
 <nav id="nav">
   <button class="on" data-t="home"><span>🏠</span>Home</button>
+  <button data-t="v10"><span>💵</span>$10 bot</button>
   <button data-t="alerts"><span>🔔</span>Alerts</button>
   <button data-t="trades"><span>🧑‍🏫</span>My trades</button>
   <button data-t="watch"><span>🔬</span>Watch</button>
@@ -186,12 +192,10 @@ function render() {
   $("homeAlerts").innerHTML = A.slice(0, 4).map(alertHtml).join("") || "No alerts in the last 24 hours.";
   $("allAlerts").innerHTML = A.map(alertHtml).join("") || `<div class="mut">No alerts in the last 24 hours.</div>`;
 
-  const b = D.bot10;
-  if (b) {
-    $("b10").innerHTML = `<div class="grid">${stat("value now", money(b.v), b.ret >= 0 ? "g" : "r")}${stat("return", (b.ret >= 0 ? "+" : "") + b.ret + "%", b.ret >= 0 ? "g" : "r")}${stat("trades / win %", b.n + " / " + b.win + "%")}${stat("SPY same time", b.spy != null ? (b.spy >= 0 ? "+" : "") + b.spy + "%" : "-")}</div>` +
-      (b.open ? `<div class="row"><div>Holding <b>${esc(b.open.ticker)}</b> ${(+b.open.qty).toFixed(3)} @ ${(+b.open.entry).toFixed(4)}<div class="mut">stop ${(+b.open.stop).toFixed(4)} · target ${(+b.open.target).toFixed(4)}</div></div></div>` : "") +
-      (b.last || []).map(t => `<div class="row"><div><b>${esc(t.s)}</b> <span class="mut">${esc(t.why)}</span></div><div class="${t.pnl >= 0 ? "g" : "r"}">${money(t.pnl)} (${t.pct >= 0 ? "+" : ""}${t.pct}%)</div></div>`).join("") +
-      `<p class="mut">Since ${esc(b.since)} · paper trading with real prices and costs.</p>`;
+  const accts = [D.bot10, D.bot10pb].filter(x => x && x.acct);
+  if (accts.length) {
+    $("b10").innerHTML = accts.map(x => `<div class="row"><div><b>${esc(x.name)}</b><div class="mut">${x.n} trades · ${x.win}% win${x.open ? " · holding " + esc(x.open.ticker) : ""}</div></div><div style="text-align:right"><b class="${x.ret >= 0 ? "g" : "r"}">${money(x.v)}</b><div class="${x.ret >= 0 ? "g" : "r"}">${x.ret >= 0 ? "+" : ""}${x.ret}%</div></div></div>`).join("");
+    for (const x of accts) $(x.acct === "main" ? "v10main" : "v10pb").innerHTML = v10Html(x);
   }
   const tr = D.trades;
   if (tr) {
@@ -227,6 +231,25 @@ async function cmd(text) {
   text = (text || "").trim(); if (!text) return;
   try { await fetch(`${N}/${T}-cmd`, {method: "POST", body: text}); toast("Sent: " + text); $("cmdIn").value = ""; setTimeout(refresh, 8000); }
   catch (e) { toast("Couldn't send (offline?)"); }
+}
+function spark(eq) {
+  if (!eq || eq.length < 2) return "";
+  const vs = eq.map(p => +p[1]), lo = Math.min(...vs), hi = Math.max(...vs), W = 320, H = 70, n = vs.length - 1;
+  const y = v => hi === lo ? H / 2 : H - 6 - (v - lo) / (hi - lo) * (H - 12);
+  const pts = vs.map((v, i) => `${(i / n * W).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const up = vs[vs.length - 1] >= vs[0];
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" style="margin:8px 0"><line x1="0" x2="${W}" y1="${y(vs[0])}" y2="${y(vs[0])}" stroke="#334155" stroke-dasharray="4 4"/><polyline points="${pts}" fill="none" stroke="${up ? "#22c55e" : "#ef4444"}" stroke-width="2.5" stroke-linejoin="round"/></svg>` +
+    `<div class="mut" style="font-size:12px;display:flex;justify-content:space-between"><span>${esc(String(eq[0][0]).slice(0, 10))} ${money(vs[0])}</span><span>low ${money(lo)} · high ${money(hi)}</span></div>`;
+}
+function v10Html(x) {
+  const c = x.ret >= 0 ? "g" : "r";
+  return `<h2>${esc(x.name)}</h2><div class="grid">${stat("value now", money(x.v), c)}${stat("return since " + esc(x.since), (x.ret >= 0 ? "+" : "") + x.ret + "%", c)}` +
+    `${stat("today (" + (x.today_n || 0) + " trades)", money(x.today || 0), (x.today || 0) >= 0 ? "g" : "r")}${stat("SPY same time", x.spy != null ? (x.spy >= 0 ? "+" : "") + x.spy + "%" : "-")}` +
+    `${stat("trades / win %", x.n + " / " + x.win + "%")}${stat("avg win / loss", money(x.aw || 0) + " / " + money(x.al || 0))}</div>` +
+    spark(x.eq) +
+    (x.open ? `<div class="row"><div>Holding <b>${esc(x.open.ticker)}</b> ${(+x.open.qty).toFixed(3)} @ ${(+x.open.entry).toFixed(4)}<div class="mut">stop ${(+x.open.stop).toFixed(4)} · target ${(+x.open.target).toFixed(4)}</div></div><span class="pill y">open</span></div>` : "") +
+    (x.tr || []).map(t => `<div class="row"><div><b>${esc(t[1])}</b> <span class="mut">${esc(t[0])} · ${esc(t[4])}</span></div><div class="${t[2] >= 0 ? "g" : "r"}">${money(t[2])} (${t[3] >= 0 ? "+" : ""}${t[3]}%)</div></div>`).join("") +
+    (x.desc ? `<p class="mut">${esc(x.desc)}.</p>` : "");
 }
 function fill(t) { document.querySelector('nav button[data-t="ask"]').click(); $("cmdIn").value = t; $("cmdIn").focus(); }
 function watchAdd() {
