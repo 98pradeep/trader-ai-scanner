@@ -74,6 +74,13 @@ def sections(src='mac'):
     except Exception:
         pass
     try:
+        import mistakes
+        ls = mistakes.summary()
+        if ls.get('n'):
+            out['lessons'] = _fit(dict(ls, ts=time.time()), 'playbook')
+    except Exception:
+        pass
+    try:
         import autobot
         if autobot.FILE.exists():
             out['bot10'] = json.dumps(dict(autobot.summary(), ts=time.time()), separators=(',', ':'))

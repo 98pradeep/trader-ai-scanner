@@ -318,14 +318,39 @@ def read_commands(cfg, state):
     if last_t:
         state['cmd_since'] = str(last_t - 1)
     return replies
+_CLOUD_SEEN = {'t': 0.0, 'silent': False}
+
+def cloud_silent(cfg, max_age_min=25):
+    if time.time() - _CLOUD_SEEN['t'] < 300:
+        return _CLOUD_SEEN['silent']
+    silent = False
+    try:
+        import requests
+        r = requests.get(f"{NTFY}/{cfg['phone_topic']}-dash/json", params={'poll': '1', 'since': f'{max_age_min}m'}, timeout=10)
+        r.raise_for_status()
+        silent = not any(('"src":"cloud"' in (json.loads(l).get('message') or '') for l in r.text.splitlines() if l.strip()))
+    except Exception:
+        silent = False
+    _CLOUD_SEEN.update(t=time.time(), silent=silent)
+    return silent
 
 def robinhood_jobs(cfg, notify=True):
+    import rhcloud
+    gap = 300 if market_open() else 1800
     if os.getenv('NTFY_TOPIC'):
+        msgs = rhcloud.cloud_tick(notify, min_gap_s=gap)
+        for m in msgs if notify else []:
+            try:
+                _phone(cfg['phone_topic'], m['title'], m['body'], False, m.get('tags', ()), None, ())
+            except Exception:
+                pass
+        return
+    if rhcloud.mac_tick(min_gap_s=gap):
         return
     import robinhood
     if not robinhood.status().get('has_token'):
         return
-    msgs = robinhood.sync(min_gap_s=120 if market_open() else 1800)
+    msgs = robinhood.sync(min_gap_s=gap)
     for m in msgs:
         if not notify:
             continue
@@ -353,6 +378,15 @@ def evening_jobs(cfg, notify=True):
     rs['evening_day'] = day if evening else rs.get('evening_day')
     rs['train_now'] = False
     save_state(rs)
+    if evening and notify:
+        try:
+            import rhcloud
+            here = bool(rhcloud.cloud_status()['has_pass']) if os.getenv('NTFY_TOPIC') else rhcloud.mode().get('mode') != 'cloud' and __import__('robinhood').status().get('has_token')
+            les = __import__('mistakes').lesson_today() if here else None
+            if les and cfg.get('phone_topic'):
+                _phone(cfg['phone_topic'], les[0], les[1], False, ['blue_book'], None, ())
+        except Exception:
+            pass
     if evening and cfg.get('swing_alerts', True):
         try:
             history.grade_swing()
@@ -426,6 +460,8 @@ def find_sells():
 
 def check_once(cfg=None, force=False, notify=True):
     cfg = cfg or load_cfg()
+    if cfg.get('cloud') and (not os.getenv('NTFY_TOPIC')) and market_open() and cloud_silent(cfg):
+        cfg = dict(cfg, cloud=False)
     if not _lock.acquire(blocking=False):
         return {'ok': False, 'note': 'A check is already running. Try again in a minute.', 'new': [], 'found': []}
     try:
@@ -526,6 +562,14 @@ def check_once(cfg=None, force=False, notify=True):
         delivery = {}
         if notify:
             buys = [e for e in new if e['kind'] == 'BUY']
+            for e in buys[:MAX_BUY_PUSH]:
+                try:
+                    import mistakes
+                    pn = mistakes.alert_note(e['ticker'], float(e['plan']['entry']))
+                    if pn:
+                        e['body'] = e['body'] + '\n' + pn
+                except Exception:
+                    pass
             to_send = [e for e in new if e['kind'] != 'BUY'] + buys[:MAX_BUY_PUSH]
             if len(buys) > MAX_BUY_PUSH:
                 more = buys[MAX_BUY_PUSH:]

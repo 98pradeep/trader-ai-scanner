@@ -30,7 +30,8 @@ def _save(rows):
 
 def _ts(s):
     try:
-        t = datetime.fromisoformat(str(s).replace('Z', '+00:00'))
+        x = re.sub('\\.(\\d+)', lambda m: '.' + (m.group(1) + '000000')[:6], str(s).replace('Z', '+00:00'))
+        t = datetime.fromisoformat(x)
         return t if t.tzinfo else t.replace(tzinfo=NY)
     except Exception:
         for fmt in ('%m/%d/%Y', '%Y-%m-%d', '%m/%d/%y'):
@@ -148,6 +149,12 @@ def buy_message(t, g):
         r = _risk_line(t['symbol'], t['qty'], t['price'], p)
         if r:
             lines.append(r)
+    try:
+        import mistakes
+        f = mistakes.features_for_buy(t['symbol'], t['price'], t['time'], checks=[c[1] for c in g['checks'] if not c[0]], bot=g.get('bot_said'), qty=t.get('qty'), stop=(p or {}).get('stop'))
+        lines += mistakes.buy_note(f)
+    except Exception:
+        pass
     if g.get('error'):
         lines.append(f"(Couldn't read the chart: {g['error']})")
     return {'title': f"🧑\u200d🏫 You bought {t['qty']:g} {t['symbol']} @ {t['price']:.2f}", 'body': '\n'.join(lines), 'tags': ['mortar_board']}
@@ -167,7 +174,7 @@ def round_trips(rows=None):
             pnl = (r['price'] - lot['price']) * take
             stop = (lot.get('plan') or {}).get('stop')
             R = (r['price'] - lot['price']) / (lot['price'] - stop) if stop and lot['price'] > stop else None
-            out.append({'symbol': s, 'qty': take, 'buy': lot['price'], 'sell': r['price'], 'pnl': round(pnl, 2), 'pct': round((r['price'] / lot['price'] - 1) * 100, 2), 'R': round(R, 2) if R is not None else None, 'opened': lot['time'], 'closed': r['time'], 'grade': lot.get('grade'), 'stop': stop, 'bot': lot.get('bot_said'), 'mins': round((_ts(r['time']) - _ts(lot['time'])).total_seconds() / 60)})
+            out.append({'symbol': s, 'qty': take, 'buy': lot['price'], 'sell': r['price'], 'pnl': round(pnl, 2), 'pct': round((r['price'] / lot['price'] - 1) * 100, 2), 'R': round(R, 2) if R is not None else None, 'opened': lot['time'], 'closed': r['time'], 'grade': lot.get('grade'), 'stop': stop, 'bot': lot.get('bot_said'), 'checks': lot.get('checks') or [], 'buy_qty': lot.get('qty'), 'buy_id': lot.get('id'), 'mins': round((_ts(r['time']) - _ts(lot['time'])).total_seconds() / 60)})
             lot['left'] -= take
             q -= take
             if lot['left'] <= 1e-09:
@@ -216,6 +223,11 @@ def ingest(orders, holdings=None, loader=None, coach_new=True):
                 msgs.append(sell_message(o, round_trips(rows)))
     if new:
         _save(rows)
+        try:
+            import mistakes
+            mistakes.learn()
+        except Exception:
+            pass
     if holdings is not None:
         (DATA / 'my_holdings.json').write_text(json.dumps({'ts': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'rows': holdings}))
         _reconcile(holdings)
@@ -227,6 +239,20 @@ def _publish(text):
         return notifier.publish_command('[rh] ' + text)
     except Exception:
         return False
+
+def regrade_missing(max_n=8, loader=None):
+    rows = _read()
+    cutoff = datetime.now(timezone.utc) - timedelta(days=55)
+    todo = [r for r in rows if r['side'] == 'buy' and (not r.get('grade')) and (r.get('source') == 'robinhood') and (_ts(r['time']) >= cutoff)][::-1][:max_n]
+    for r in todo:
+        g = grade_buy(r['symbol'], r['price'], r['time'], loader)
+        if g.get('error'):
+            r['grade'] = 'n/a'
+            continue
+        r.update(grade=g['grade'], score=g.get('score'), bot_said=g.get('bot_said'), plan=g.get('plan'), checks=[c[1] for c in g['checks'] if not c[0]][:4])
+    if todo:
+        _save(rows)
+    return len(todo)
 
 def _track_buy(o, g):
     p = g.get('plan') or {}
