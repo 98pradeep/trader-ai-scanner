@@ -1,11 +1,12 @@
 name: Trader AI scanner
 
-# GitHub's timer is unreliable for every-5-minute jobs, so one run stays up for the whole trading day
-# and scans every 5 minutes by itself. Before GitHub's 6-hour limit it starts its own replacement.
-# The hourly starts are backups: if a run is already going they wait; if none is, they start one.
+# GitHub's timer is unreliable for every-5-minute jobs, so one run stays up through the 23-hour trading day
+# (Sunday 9 pm - Friday 8 pm New York) and scans by itself. Before GitHub's 6-hour limit it starts its own
+# replacement. The hourly starts are backups: if a run is already going they wait; if none is, they start one
+# (on weekends and holidays it just reads your phone commands and stops).
 on:
   schedule:
-    - cron: "25 13-20 * * 1-5"      # hourly on weekdays from before the open (times are UTC)
+    - cron: "25 * * * *"            # hourly, every day (times are UTC)
     - cron: "20,50 * * * *"         # twice an hour all day: picks up your phone commands (bought / sold)
   workflow_dispatch: {}             # "Run workflow" by hand starts a full-day scan
 
